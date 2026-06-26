@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>BCECE Student Portal</title>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family:'Segoe UI', sans-serif;
+      background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+      min-height:100vh; color:#fff; overflow-x:hidden;
+    }
+    .glass {
+      background:rgba(255,255,255,0.08); backdrop-filter:blur(20px);
+      border-radius:20px; border:1px solid rgba(255,255,255,0.2);
+      box-shadow:0 25px 45px rgba(0,0,0,0.3); padding:25px; margin-bottom:25px;
+    }
+    button {
+      background:linear-gradient(45deg,#6c63ff,#3f3d9e); border:none; color:#fff;
+      padding:12px 30px; border-radius:30px; font-weight:600; cursor:pointer;
+      box-shadow:0 10px 20px rgba(108,99,255,0.3);
+    }
+    button.secondary { background:rgba(255,255,255,0.15); }
+    .input-group { margin-bottom:20px; text-align:left; }
+    .input-group label { display:block; margin-bottom:8px; }
+    .input-group input, .input-group select {
+      width:100%; padding:12px; border-radius:12px;
+      background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2);
+      color:#fff; font-size:16px;
+    }
+    .navbar {
+      background:rgba(20,20,40,0.8); backdrop-filter:blur(20px);
+      padding:15px 30px; display:flex; justify-content:space-between;
+      align-items:center; flex-wrap:wrap; position:sticky; top:0;
+      border-bottom:1px solid rgba(255,255,255,0.1);
+    }
+    .nav-links { list-style:none; display:flex; gap:20px; }
+    .nav-links li a { color:rgba(255,255,255,0.8); text-decoration:none; cursor:pointer; }
+    .container { max-width:1200px; margin:auto; padding:30px 20px; }
+    .section { display:none; }
+    .section.active { display:block; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:20px; }
+    .marksheet {
+      background:white; color:#000; border-radius:12px; padding:30px;
+      max-width:800px; margin:auto; box-shadow:0 20px 40px rgba(0,0,0,0.3);
+    }
+    .marksheet table { width:100%; border-collapse:collapse; margin:15px 0; }
+    .marksheet th, .marksheet td { border:1px solid #ddd; padding:8px; }
+    @media print { .navbar, .actions { display:none!important; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div><strong id="siteNameDisplay">BCECE</strong></div>
+    <ul class="nav-links">
+      <li><a data-section="home" class="active">🏠 Home</a></li>
+      <li><a data-section="result-check">📋 Result Check</a></li>
+      <li><a data-section="information">ℹ️ Info</a></li>
+      <li><a data-section="login" id="loginLink">🔐 Login</a></li>
+      <li><a id="logoutLink" style="display:none;" onclick="logout()">🚪 Logout</a></li>
+    </ul>
+  </nav>
+  <div class="container">
+    <!-- Home -->
+    <div id="home" class="section active">
+      <div class="glass">
+        <h1 id="heroTitle">BCECE Examination</h1>
+        <p>Bihar Combined Entrance Competitive Examination</p>
+        <img id="bannerImg" style="max-width:100%; border-radius:15px;">
+      </div>
+      <div class="grid-2">
+        <div class="glass"><h2>📢 Notices</h2><div id="homeNotices"></div></div>
+        <div class="glass"><h2>📣 Updates</h2><div id="homeUpdates"></div></div>
+      </div>
+      <div class="glass"><h2>📞 Contact</h2><div id="homeContact"></div></div>
+    </div>
+
+    <!-- Result Check -->
+    <div id="result-check" class="section">
+      <div class="glass" style="max-width:500px; margin:auto;">
+        <h2>Check Result</h2>
+        <div class="input-group"><label>User ID</label><input type="text" id="checkUserId"></div>
+        <div class="input-group"><label>Date of Birth</label><input type="date" id="checkDob"></div>
+        <div id="checkError" style="color:red;"></div>
+        <button onclick="checkResult()">View Result</button>
+      </div>
+      <div id="resultDisplay"></div>
+    </div>
+
+    <!-- Information -->
+    <div id="information" class="section">
+      <div class="glass"><h2>About BCECE</h2><div id="infoContact"></div></div>
+    </div>
+
+    <!-- Login -->
+    <div id="login" class="section">
+      <div class="glass" style="max-width:500px; margin:auto;">
+        <h2>Student Login</h2>
+        <div class="input-group"><label>User ID</label><input type="text" id="loginUserId"></div>
+        <div class="input-group"><label>Date of Birth</label><input type="date" id="loginDob"></div>
+        <div id="loginError" style="color:red;"></div>
+        <button onclick="studentLogin()">Login</button>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="section">
+      <div class="glass">
+        <h2>Welcome, <span id="dashName"></span>!</h2>
+        <div style="margin-top:20px;">
+          <button onclick="viewOwnResult()">📄 View Marksheet</button>
+          <button onclick="downloadOwnResult()">⬇️ Download PDF</button>
+          <button onclick="printOwnResult()">🖨️ Print</button>
+        </div>
+      </div>
+      <div id="dashboardResult"></div>
+      <div class="glass"><h3>📌 Notices</h3><div id="dashNotices"></div></div>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCfhqk5Qy2XLbFYX4Jv2sD3Hz5OCRM9aN8",
+      authDomain: "exam-9c4d9.firebaseapp.com",
+      databaseURL: "https://exam-9c4d9-default-rtdb.firebaseio.com",
+      projectId: "exam-9c4d9",
+      storageBucket: "exam-9c4d9.firebasestorage.app",
+      messagingSenderId: "684672249188",
+      appId: "1:684672249188:web:c72d5dfca0fbc2abe21e71"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let currentUser = null;   // student doc data after login
+    let siteSettings = {};
+
+    async function loadSiteSettings() {
+      const doc = await db.collection('settings').doc('siteSettings').get();
+      if(doc.exists) {
+        siteSettings = doc.data();
+        document.getElementById('siteNameDisplay').textContent = siteSettings.siteName || 'BCECE';
+        document.getElementById('heroTitle').textContent = siteSettings.siteName || 'BCECE Examination';
+        if(siteSettings.bannerUrl) document.getElementById('bannerImg').src = siteSettings.bannerUrl;
+        document.getElementById('homeContact').innerHTML = siteSettings.contactInfo || 'No contact info.';
+        document.getElementById('infoContact').innerHTML = siteSettings.contactInfo || 'Not available.';
+      }
+    }
+
+    async function loadHomeData() {
+      const snap = await db.collection('notices').orderBy('createdAt','desc').limit(5).get();
+      let html = '';
+      snap.forEach(d => { const n = d.data(); html += `<div class="glass"><strong>${n.pinned?'📌':''}${n.title}</strong><p>${n.content}</p></div>`; });
+      document.getElementById('homeNotices').innerHTML = html || 'No notices';
+      document.getElementById('homeUpdates').innerHTML = html || 'No updates';
+    }
+
+    function switchSection(id) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if(id === 'home') loadHomeData();
+      if(id === 'dashboard' && currentUser) refreshDashboard();
+      // Clear marksheet from resultDisplay when leaving result-check
+      if(id !== 'result-check') document.getElementById('resultDisplay').innerHTML = '';
+    }
+
+    document.querySelectorAll('.nav-links a[data-section]').forEach(a => {
+      a.addEventListener('click', e => {
+        e.preventDefault();
+        switchSection(a.dataset.section);
+      });
+    });
+
+    // ---------- Result Check (public) ----------
+    async function checkResult() {
+      const userId = document.getElementById('checkUserId').value.trim();
+      const dob = document.getElementById('checkDob').value;
+      const errEl = document.getElementById('checkError');
+      errEl.textContent = '';
+      if(!userId || !dob) { errEl.textContent = 'Enter both fields.'; return; }
+
+      const studentDoc = await db.collection('students').doc(userId).get();
+      if(!studentDoc.exists || studentDoc.data().dob !== dob) {
+        errEl.textContent = 'Invalid credentials.';
+        return;
+      }
+
+      // Check release time
+      const releaseDoc = await db.collection('settings').doc('releaseControl').get();
+      if(releaseDoc.exists && releaseDoc.data().releaseDateTime) {
+        if(new Date() < releaseDoc.data().releaseDateTime.toDate()) {
+          errEl.textContent = 'Results not yet released.';
+          return;
+        }
+      }
+
+      const resultDoc = await db.collection('results').doc(userId).get();
+      if(!resultDoc.exists || !resultDoc.data().published) {
+        errEl.textContent = 'Result not published.';
+        return;
+      }
+
+      displayMarksheet(studentDoc.data(), resultDoc.data(), 'resultDisplay');
+    }
+
+    // ---------- Marksheet Display (universal) ----------
+    function displayMarksheet(student, result, containerId) {
+      const container = document.getElementById(containerId);
+      if(!container) return console.error('Container not found:', containerId);
+
+      const site = siteSettings.siteName || 'BCECE';
+      container.innerHTML = `
+        <div class="marksheet">
+          <div style="text-align:center">
+            ${siteSettings.logoUrl ? `<img src="${siteSettings.logoUrl}" style="width:80px">` : ''}
+            <h1>${site}</h1>
+            <p>Digital Marksheet</p>
+          </div>
+          <div style="text-align:center; margin:15px 0">
+            <img src="${student.photoURL || ''}" style="width:100px;height:100px;object-fit:cover;border-radius:50%" onerror="this.style.display='none'">
+          </div>
+          <table>
+            <tr><td><strong>Name</strong></td><td>${student.name}</td></tr>
+            <tr><td><strong>Father</strong></td><td>${student.father || ''}</td></tr>
+            <tr><td><strong>Mother</strong></td><td>${student.mother || ''}</td></tr>
+            <tr><td><strong>User ID</strong></td><td>${student.userId}</td></tr>
+            <tr><td><strong>Roll No</strong></td><td>${student.roll || ''}</td></tr>
+            <tr><td><strong>Registration</strong></td><td>${student.reg || ''}</td></tr>
+            <tr><td><strong>Branch</strong></td><td>${student.branch || ''}</td></tr>
+            <tr><td><strong>Category</strong></td><td>${student.category || ''}</td></tr>
+            <tr><td><strong>DOB</strong></td><td>${student.dob}</td></tr>
+          </table>
+          <h3>PCM Marks</h3>
+          <table>
+            <tr><th>Subject</th><th>Obtained</th><th>Maximum</th></tr>
+            <tr><td>Physics</td><td>${result.physics.obtained}</td><td>${result.physics.max}</td></tr>
+            <tr><td>Chemistry</td><td>${result.chemistry.obtained}</td><td>${result.chemistry.max}</td></tr>
+            <tr><td>Mathematics</td><td>${result.math.obtained}</td><td>${result.math.max}</td></tr>
+            <tr><th>Total</th><th colspan="2">${result.totalMarks}</th></tr>
+          </table>
+          <p><strong>Percentage:</strong> ${result.percentage}</p>
+          <p><strong>Ranks:</strong> Overall ${result.overallRank} | Category ${result.categoryRank} | State ${result.stateRank}</p>
+          <p style="font-weight:bold; color:${result.status === 'Qualified' ? 'green' : 'red'}">Status: ${result.status}</p>
+          <p><strong>Verification ID:</strong> ${result.verificationId}</p>
+          <div id="qrcode_${containerId}" style="text-align:center;"></div>
+          <div class="actions" style="text-align:center; margin-top:20px;">
+            <button onclick="window.print()">🖨️ Print</button>
+          </div>
+        </div>
+      `;
+      // Generate QR code in the specific container
+      new QRCode(document.getElementById("qrcode_" + containerId), {
+        text: result.verificationId || 'BCECE',
+        width: 100,
+        height: 100
+      });
+    }
+
+    // ---------- Student Login ----------
+    async function studentLogin() {
+      const userId = document.getElementById('loginUserId').value.trim();
+      const dob = document.getElementById('loginDob').value;
+      const errEl = document.getElementById('loginError');
+      errEl.textContent = '';
+      if(!userId || !dob) { errEl.textContent = 'Enter both fields.'; return; }
+      const doc = await db.collection('students').doc(userId).get();
+      if(!doc.exists || doc.data().dob !== dob) {
+        errEl.textContent = 'Invalid credentials.';
+        return;
+      }
+      currentUser = doc.data();   // store full student data
+      document.getElementById('loginLink').style.display = 'none';
+      document.getElementById('logoutLink').style.display = 'inline-block';
+      switchSection('dashboard');
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('loginLink').style.display = 'inline-block';
+      document.getElementById('logoutLink').style.display = 'none';
+      document.getElementById('dashboardResult').innerHTML = '';
+      switchSection('home');
+    }
+
+    // ---------- Dashboard ----------
+    function refreshDashboard() {
+      if(!currentUser) return;
+      document.getElementById('dashName').textContent = currentUser.name;
+      db.collection('notices').orderBy('createdAt','desc').limit(5).get().then(snap => {
+        let h = '';
+        snap.forEach(d => { const n = d.data(); h += `<div class="glass"><strong>${n.title}</strong><p>${n.content}</p></div>`; });
+        document.getElementById('dashNotices').innerHTML = h || 'No notices.';
+      });
+    }
+
+    async function viewOwnResult() {
+      if(!currentUser) return alert('Please login first.');
+      // Check release time
+      const releaseDoc = await db.collection('settings').doc('releaseControl').get();
+      if(releaseDoc.exists && releaseDoc.data().releaseDateTime) {
+        if(new Date() < releaseDoc.data().releaseDateTime.toDate()) {
+          alert('Results not yet released.');
+          return;
+        }
+      }
+      const resultDoc = await db.collection('results').doc(currentUser.userId).get();
+      if(!resultDoc.exists || !resultDoc.data().published) {
+        alert('Your result is not available or not published yet.');
+        return;
+      }
+      document.getElementById('dashboardResult').innerHTML = '';
+      displayMarksheet(currentUser, resultDoc.data(), 'dashboardResult');
+    }
+
+    function downloadOwnResult() {
+      viewOwnResult().then(() => setTimeout(window.print, 500));
+    }
+    function printOwnResult() {
+      viewOwnResult().then(() => setTimeout(window.print, 500));
+    }
+
+    // initial load
+    loadSiteSettings();
+    loadHomeData();
+  </script>
+</body>
+</html>
